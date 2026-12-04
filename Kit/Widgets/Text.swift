@@ -36,36 +36,63 @@ public class TextWidget: WidgetWrapper {
     
     public override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
-        
+
         var value: String = ""
         self.queue.sync {
             value = self.value
         }
-        
+
         if value.isEmpty {
             self.setWidth(0)
             return
         }
-        
-        let valueSize: CGFloat = 12
+
+        let lines = Self.displayLines(value)
+        let twoLines = lines.count == 2
         let style = NSMutableParagraphStyle()
-        style.alignment = .center
-        let stringAttributes = [
-            NSAttributedString.Key.font: NSFont.systemFont(ofSize: valueSize, weight: .regular),
-            NSAttributedString.Key.foregroundColor: NSColor.textColor,
-            NSAttributedString.Key.paragraphStyle: style
-        ]
-        let attributedString = NSAttributedString(string: value, attributes: stringAttributes)
-        let size = attributedString.boundingRect(
-            with: CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude),
-            options: [.usesLineFragmentOrigin, .usesFontLeading]
-        )
-        let width = (size.width+Constants.Widget.margin.x*2).roundedUpToNearestTen()
-        let origin: CGPoint = CGPoint(x: Constants.Widget.margin.x, y: ((Constants.Widget.height-valueSize-1)/2))
-        let rect = CGRect(x: origin.x, y: origin.y, width: width - (Constants.Widget.margin.x*2), height: valueSize)
-        attributedString.draw(with: rect)
-        
+        style.alignment = twoLines ? .left : .center
+        let strings = lines.enumerated().map { index, line in
+            let label = twoLines && index == 0
+            return NSAttributedString(string: line, attributes: [
+                .font: NSFont.systemFont(ofSize: label ? 7 : 12, weight: label ? .light : .regular),
+                .foregroundColor: NSColor.textColor,
+                .paragraphStyle: style
+            ])
+        }
+        let textWidth = strings.map {
+            $0.boundingRect(
+                with: CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude),
+                options: [.usesLineFragmentOrigin, .usesFontLeading]
+            ).width
+        }.max() ?? 0
+        let width = (textWidth + Constants.Widget.margin.x * 2).roundedUpToNearestTen()
+
+        for (index, string) in strings.enumerated() {
+            // Match Mini's existing label/value geometry within the menu bar's fixed height.
+            let label = twoLines && index == 0
+            let y: CGFloat = twoLines ? (label ? 12 : 1) : (Constants.Widget.height - 12 - 1) / 2
+            let height: CGFloat = twoLines ? (label ? 7 : 13) : 12
+            string.draw(with: CGRect(
+                x: Constants.Widget.margin.x,
+                y: y,
+                width: width - Constants.Widget.margin.x * 2,
+                height: height
+            ))
+        }
+
         self.setWidth(width)
+    }
+
+    /// A literal \n in the one-line format field separates a top label from its value.
+    /// Keep at most two display rows; preserve further text on the second row.
+    public static func displayLines(_ value: String) -> [String] {
+        let normalized = value
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+            .replacingOccurrences(of: "\\n", with: "\n")
+        let lines = normalized.components(separatedBy: "\n")
+        guard lines.count > 2 else { return lines }
+        return [lines[0], lines.dropFirst().joined(separator: " ")]
     }
     
     public func setValue(_ newValue: String) {

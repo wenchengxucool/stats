@@ -15,12 +15,14 @@ import Kit
 var textWidgetHelp = """
 <h2>Description</h2>
 You can use a combination of any of the variables.
+Use <b>\\n</b> between a small top label and the value below. Extra line breaks are joined on the second row.
 <h3>Examples:</h3>
 <ul>
 <li>$mem.used/$mem.total ($pressure.value)</li>
 <li>Pressure: $pressure.value</li>
 <li>Pressure: $pressure.percentage</li>
 <li>Free: $mem.free</li>
+<li>Swap\\n$swap.used (two lines)</li>
 </ul>
 <h2>Available variables</h2>
 <ul>
